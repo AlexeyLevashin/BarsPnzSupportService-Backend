@@ -28,8 +28,9 @@ public class AuthService : IAuthService
     private readonly IPasswordService _passwordService;
     private readonly IJwtProvider _jwtProvider;
     private readonly ITwoFactorService _twoFactorService;
+    private readonly LoginOptions _loginOptions;
 
-    public AuthService(IUserRepository userRepository, IInstitutionRepository institutionRepository, IUnitOfWork unitOfWork, IPasswordService passwordService, IJwtProvider jwtProvider, ITwoFactorService twoFactorService)
+    public AuthService(IUserRepository userRepository, IInstitutionRepository institutionRepository, IUnitOfWork unitOfWork, IPasswordService passwordService, IJwtProvider jwtProvider, ITwoFactorService twoFactorService, IOptions<LoginOptions> loginOptions)
     {
         _userRepository = userRepository;
         _institutionRepository = institutionRepository;
@@ -37,16 +38,49 @@ public class AuthService : IAuthService
         _passwordService = passwordService;
         _jwtProvider = jwtProvider;
         _twoFactorService = twoFactorService;
+        _loginOptions = loginOptions.Value;
     }
 
     public async Task<LoginSuccessResponse> LoginAsync(LoginRequest request)
     {
         var user = await _userRepository.GetByEmailAsync(request.Email);
 
-        if (user is null || !user.IsActivated || !_passwordService.Verify(request.Password, user.PasswordHash))
+        if (user is null || !user.IsActivated)
         {
             throw new FailureAuthorizationException();
         }
+
+        // Бюджет попыток исчерпан: пока окно не истекло - отказ,
+        // после истечения возвращается ОДНА попытка
+        if (user.LoginFailedAttempts >= _loginOptions.MaxFailedAttempts)
+        {
+            if (user.LoginLockedUntil is { } lockedUntil && lockedUntil > DateTime.UtcNow)
+            {
+                throw new FailureAuthorizationException();
+            }
+
+            user.LoginFailedAttempts = _loginOptions.MaxFailedAttempts - 1;
+            user.LoginLockedUntil = null;
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        if (!_passwordService.Verify(request.Password, user.PasswordHash))
+        {
+            user.LoginFailedAttempts++;
+
+            if (user.LoginFailedAttempts >= _loginOptions.MaxFailedAttempts)
+            {
+                user.LoginLockedUntil = DateTime.UtcNow.AddMinutes(_loginOptions.LockoutMinutes);
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+
+            throw new FailureAuthorizationException();
+        }
+
+        user.LoginFailedAttempts = 0;
+        user.LoginLockedUntil = null;
+        await _unitOfWork.SaveChangesAsync();
 
         if (await _twoFactorService.IsEnabledAsync(user.Id))
         {

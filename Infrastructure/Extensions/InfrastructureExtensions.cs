@@ -24,6 +24,8 @@ public static class InfrastructureExtensions
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IJwtProvider, JwtProvider>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IAuditActor, HttpAuditActor>();
 
         services.AddAuthentication(configuration);
         services.AddMinio(configuration);
@@ -44,6 +46,7 @@ public static class InfrastructureExtensions
         services.AddScoped<IInboundEmailRepository, InboundEmailRepository>();
         services.AddScoped<ITwoFactorAuthRepository, TwoFactorAuthRepository>();
         services.AddScoped<ITwoFactorCodeProvider, TwoFactorCodeProvider>();
+        services.AddScoped<INotificationSettingRepository, NotificationSettingRepository>();
         services.AddMappings();
         services.Configure<SmtpOptions>(configuration.GetSection("SmtpSettings"));
         

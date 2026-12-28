@@ -29,6 +29,7 @@ public class AuthController : ControllerBase
     }
     
     [HttpPost("login")]
+    [EnableRateLimiting("Login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
         return Ok(await _authService.LoginAsync(request));

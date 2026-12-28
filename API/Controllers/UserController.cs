@@ -99,6 +99,19 @@ public class UserController : BaseController
         return NoContent();
     }
 
+    [HttpGet("notification-settings")]
+    public async Task<IActionResult> GetNotificationSettings()
+    {
+        return Ok(await _userService.GetNotificationSettingsAsync(UserId));
+    }
+
+    [HttpPut("notification-settings")]
+    public async Task<IActionResult> UpdateNotificationSettings(UpdateNotificationSettingsRequest request)
+    {
+        await _userService.UpdateNotificationSettingsAsync(UserId, request);
+        return NoContent();
+    }
+
     [HttpDelete("{id}")]
     [Authorize(Roles = "Operator, UserAdmin, SuperAdmin")]
     public async Task<IActionResult> RevoteAccess(Guid id)

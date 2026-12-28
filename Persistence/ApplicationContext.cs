@@ -1,12 +1,16 @@
 ﻿using Domain.DbModels;
+using Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Persistence;
 
-public class ApplicationContext : DbContext
+public partial class ApplicationContext : DbContext
 {
-    public ApplicationContext(DbContextOptions<ApplicationContext> options) : base(options)
+    private readonly IAuditActor? _auditActor;
+
+    public ApplicationContext(DbContextOptions<ApplicationContext> options, IAuditActor? auditActor = null) : base(options)
     {
+        _auditActor = auditActor;
     }
     
     public DbSet<DbAttachment> Attachments { get; set; }
@@ -22,10 +26,26 @@ public class ApplicationContext : DbContext
     public DbSet<DbInboundEmail> InboundEmails { get; set; }
     public DbSet<DbTwoFactorAuth> TwoFactorAuths { get; set; }
     public DbSet<DbTwoFactorRecoveryCode> TwoFactorRecoveryCodes { get; set; }
+    public DbSet<DbUserNotificationSetting> UserNotificationSettings { get; set; }
+    public DbSet<DbMessageAuditLog> MessageAuditLogs { get; set; }
+    public DbSet<DbRequestAuditLog> RequestAuditLogs { get; set; }
+    public DbSet<DbRequestStatusHistory> RequestStatusHistory { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Идентификаторы без FK: удаление объекта или пользователя не удаляет аудит.
+        modelBuilder.Entity<DbMessageAuditLog>()
+            .HasIndex(e => new { e.MessageId, e.OccurredAt });
+        modelBuilder.Entity<DbRequestAuditLog>()
+            .HasIndex(e => new { e.RequestId, e.OccurredAt });
+        modelBuilder.Entity<DbRequestStatusHistory>(entity =>
+        {
+            entity.HasIndex(e => new { e.RequestId, e.OccurredAt });
+            entity.Property(e => e.OldStatus).HasConversion<string>();
+            entity.Property(e => e.NewStatus).HasConversion<string>();
+        });
 
         modelBuilder.Entity<DbPasswordResetRequest>(entity =>
         {
@@ -52,6 +72,15 @@ public class ApplicationContext : DbContext
             entity.HasOne(e => e.TwoFactorAuth)
                 .WithMany(e => e.RecoveryCodes)
                 .HasForeignKey(e => e.TwoFactorAuthId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DbUserNotificationSetting>(entity =>
+        {
+            entity.HasIndex(s => new { s.UserId, s.Type }).IsUnique();
+            entity.Property(s => s.Type).HasConversion<string>();
+
+            entity.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
         

@@ -27,8 +27,9 @@ public class MessageService : IMessageService
     private readonly IRequestNotificationService _notificationService;
     private readonly IUserRepository _userRepository;
     private readonly IAttachmentRepository _attachmentRepository;
-    
-    public MessageService(IMessageRepository messageRepository, IUnitOfWork unitOfWork, IRequestRepository requestRepository, IRequestNotificationService notificationService, IUserRepository userRepository, IAttachmentRepository attachmentRepository)
+    private readonly INotificationEmailService _notificationEmails;
+
+    public MessageService(IMessageRepository messageRepository, IUnitOfWork unitOfWork, IRequestRepository requestRepository, IRequestNotificationService notificationService, IUserRepository userRepository, IAttachmentRepository attachmentRepository, INotificationEmailService notificationEmails)
     {
         _messageRepository = messageRepository;
         _unitOfWork = unitOfWork;
@@ -36,6 +37,7 @@ public class MessageService : IMessageService
         _notificationService = notificationService;
         _userRepository = userRepository;
         _attachmentRepository = attachmentRepository;
+        _notificationEmails = notificationEmails;
     }
 
     public async Task<GetMessageResponse> AddAsync(Guid requestId, CreateMessageRequest request, Guid senderId, UserRole userRole)
@@ -118,7 +120,8 @@ public class MessageService : IMessageService
                     ContentType = attachment.ContentType
                 }).ToList()
             };
-            BackgroundJob.Enqueue<IEmailService>(x => x.SendEmailAsync(email));
+            // Настраиваемое уведомление получателя: клиент может от него отписаться
+            await _notificationEmails.SendIfEnabledAsync(requestCheck.ClientId, NotificationType.RequestReplies, email);
         }
 
         await _notificationService.NotifyNewMessageAsync(requestId, requestCheck.ClientId, response);

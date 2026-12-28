@@ -22,6 +22,7 @@ public static class ApplicationExtensions
         services.AddScoped<IInstitutionService, InstitutionService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<INotificationEmailService, NotificationEmailService>();
         services.AddScoped<ITwoFactorService, TwoFactorAuthService>();
         services.AddScoped<IRequestService, RequestService>();
         services.AddScoped<IMessageService, MessageService>();
@@ -33,6 +34,11 @@ public static class ApplicationExtensions
         services.AddScoped<IEmailTemplateBuilder, EmailTemplateBuilder>();
         services.AddScoped<IInboundEmailService, InboundEmailService>();
         services.Configure<TwoFactorOptions>(configuration.GetSection("TwoFactor"));
+        services.AddOptions<LoginOptions>()
+            .Bind(configuration.GetSection("Login"))
+            .Validate(options => options.MaxFailedAttempts > 0, "Login:MaxFailedAttempts must be greater than zero.")
+            .Validate(options => options.LockoutMinutes > 0, "Login:LockoutMinutes must be greater than zero.")
+            .ValidateOnStart();
         services.Configure<FileUploadOptions>(configuration.GetSection("FileUpload"));
         var config = TypeAdapterConfig.GlobalSettings;
         config.Scan(Assembly.GetExecutingAssembly()); 
