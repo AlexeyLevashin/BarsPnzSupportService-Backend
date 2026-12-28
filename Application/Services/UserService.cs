@@ -34,8 +34,9 @@ public class UserService : IUserService
     private readonly IWorkplaceValidationService _workplaceValidationService;
     private readonly IEmailService _emailService;
     private readonly IEmailTemplateBuilder _emailTemplateBuilder;
+    private readonly INotificationSettingRepository _notificationSettingRepository;
 
-    public UserService(IUserRepository userRepository, IInstitutionRepository institutionRepository, IUnitOfWork unitOfWork, IPasswordService passwordService, IEmployeeRepository employeeRepository, IJobTitleRepository jobTitleRepository, IWorkplaceValidationService workplaceValidationService, IEmailService emailService, IEmailTemplateBuilder emailTemplateBuilder)
+    public UserService(IUserRepository userRepository, IInstitutionRepository institutionRepository, IUnitOfWork unitOfWork, IPasswordService passwordService, IEmployeeRepository employeeRepository, IJobTitleRepository jobTitleRepository, IWorkplaceValidationService workplaceValidationService, IEmailService emailService, IEmailTemplateBuilder emailTemplateBuilder, INotificationSettingRepository notificationSettingRepository)
     {
         _userRepository = userRepository;
         _institutionRepository = institutionRepository;
@@ -46,6 +47,7 @@ public class UserService : IUserService
         _workplaceValidationService = workplaceValidationService;
         _emailService = emailService;
         _emailTemplateBuilder = emailTemplateBuilder;
+        _notificationSettingRepository = notificationSettingRepository;
     }
 
     public async Task<GetUserResponse> GetMeAsync(Guid? userId)
@@ -558,5 +560,23 @@ public class UserService : IUserService
             Subject = content.Subject,
             Message = content.Html
         }));
+    }
+
+    public async Task<GetNotificationSettingsResponse> GetNotificationSettingsAsync(Guid userId)
+    {
+        // Отсутствие строки = включено
+        var disabled = await _notificationSettingRepository.GetDisabledAsync(userId);
+
+        return new GetNotificationSettingsResponse
+        {
+            RequestReplies = !disabled.Contains(NotificationType.RequestReplies),
+            RequestStatusChanges = !disabled.Contains(NotificationType.RequestStatusChanges)
+        };
+    }
+
+    public async Task UpdateNotificationSettingsAsync(Guid userId, UpdateNotificationSettingsRequest request)
+    {
+        await _notificationSettingRepository.SetAsync(userId, NotificationType.RequestReplies, request.RequestReplies);
+        await _notificationSettingRepository.SetAsync(userId, NotificationType.RequestStatusChanges, request.RequestStatusChanges);
     }
 }

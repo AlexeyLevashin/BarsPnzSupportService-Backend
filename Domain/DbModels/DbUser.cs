@@ -9,6 +9,8 @@ public class DbUser
     public string PasswordHash { get; set; }
     public int PasswordResetAttemptsRemaining { get; set; } = 3;
     public DateTime? PasswordResetAttemptsRefillAt { get; set; }
+    public int LoginFailedAttempts { get; set; }
+    public DateTime? LoginLockedUntil { get; set; }
     public UserRole Role { get; set; }
     public bool IsDeleted { get; set; } = false;
     public bool IsActivated { get; set; } = true;

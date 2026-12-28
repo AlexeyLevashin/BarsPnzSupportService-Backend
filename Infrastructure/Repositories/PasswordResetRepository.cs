@@ -82,7 +82,9 @@ public class PasswordResetRepository : IPasswordResetRepository
             }
 
             await _context.Users.Where(u => u.Id == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, passwordHash));
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, passwordHash)
+                    .SetProperty(u => u.LoginFailedAttempts, 0)
+                    .SetProperty(u => u.LoginLockedUntil, (DateTime?)null));
             return true;
         });
     }

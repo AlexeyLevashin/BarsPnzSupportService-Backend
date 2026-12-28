@@ -31,11 +31,12 @@ public class RequestService : IRequestService
     private readonly IRequestNotificationService _notificationService;
     private readonly IAttachmentRepository _attachmentRepository;
     private readonly IEmailTemplateBuilder _emailTemplateBuilder;
+    private readonly INotificationEmailService _notificationEmails;
 
     public RequestService(IRequestRepository requestRepository, IMessageRepository messageRepository,
         IUnitOfWork unitOfWork, IUserRepository userRepository, IRequestNotificationService notificationService,
         IAttachmentRepository attachmentRepository, IEmailTemplateBuilder emailTemplateBuilder,
-        IInstitutionRepository institutionRepository)
+        IInstitutionRepository institutionRepository, INotificationEmailService notificationEmails)
     {
         _requestRepository = requestRepository;
         _messageRepository = messageRepository;
@@ -45,6 +46,7 @@ public class RequestService : IRequestService
         _notificationService = notificationService;
         _attachmentRepository = attachmentRepository;
         _emailTemplateBuilder = emailTemplateBuilder;
+        _notificationEmails = notificationEmails;
     }
     
     public async Task<CreateRequestResponse> AddAsync(CreateRequestRequest request, Guid userId, UserRole userRole, List<Guid> institutionIds)
@@ -550,7 +552,8 @@ public class RequestService : IRequestService
                     IsPlainText = true,
                     ThreadRequestId = requestId
                 };
-                BackgroundJob.Enqueue<IEmailService>(x => x.SendEmailAsync(email));
+                // Настраиваемое уведомление получателя: клиент может от него отписаться
+                await _notificationEmails.SendIfEnabledAsync(requestCheck.ClientId, NotificationType.RequestStatusChanges, email);
             }
             else
             {
@@ -605,7 +608,8 @@ public class RequestService : IRequestService
                 ThreadRequestId = requestId
             };
     
-            BackgroundJob.Enqueue<IEmailService>(x => x.SendEmailAsync(email));
+            // Настраиваемое уведомление получателя: клиент может от него отписаться
+            await _notificationEmails.SendIfEnabledAsync(userId, NotificationType.RequestStatusChanges, email);
         }
     }
 }
